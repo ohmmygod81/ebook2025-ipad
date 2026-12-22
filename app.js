@@ -15,7 +15,7 @@
      - 2025년 PDF를 Google Drive에 올린 뒤 아래 한 줄에 주소를 넣으면 플레이어 아래 링크 줄에
        '📥 교재 PDF (Drive)' 버튼이 자동으로 나타난다(새 탭).
      - 빈 문자열이면 버튼을 숨겨 깨진 링크가 생기지 않게 한다. */
-  const DRIVE_PDF_URL = '';
+  const DRIVE_PDF_URL = 'https://drive.google.com/file/d/1Sc2Ys8jlfz7XGuRP36p0jzUvW0ZsOWIk/view?usp=drivesdk';
   const FILTERS = [['all', '전체'], ['o', '○'], ['t', '△'], ['x', '✕']];
 
   /* ── 저장소 ── */
