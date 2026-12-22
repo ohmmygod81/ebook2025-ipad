@@ -473,7 +473,7 @@
   function toggleView(no) {
     if (views[no] === 'solved') delete views[no]; else views[no] = 'solved';
     sSetJ('views', views);
-    renderRight(); renderPlayer();
+    renderRight(); renderPlayer(); renderInfo(); renderLinks();
   }
   function jumpToProblem(kind, no) {
     no = no || problem; if (!no) return;
