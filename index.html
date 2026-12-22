@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest?v=20261222a">
-<link rel="stylesheet" href="app.css?v=20261222e">
+<link rel="stylesheet" href="app.css?v=20261222f">
 </head>
 <body>
 
@@ -122,15 +122,19 @@
           </div>
         </div>
         <div class="pe-msg pdf-err" id="pdfErr" hidden></div>
-        <div class="pdf-stage" id="pdfStage">
-          <div class="pdf-pages" id="pdfPages">
-            <canvas class="pdf-canvas" id="pdfCanvasA" aria-label="PDF 교재 쪽"></canvas>
-            <canvas class="pdf-canvas" id="pdfCanvasB" hidden aria-label="PDF 교재 오른쪽 쪽"></canvas>
+        <div class="pdf-stage-wrap" id="pdfStageWrap">
+          <div class="pdf-stage" id="pdfStage">
+            <div class="pdf-pages" id="pdfPages">
+              <canvas class="pdf-canvas" id="pdfCanvasA" aria-label="PDF 교재 쪽"></canvas>
+              <canvas class="pdf-canvas" id="pdfCanvasB" hidden aria-label="PDF 교재 오른쪽 쪽"></canvas>
+            </div>
+            <div class="pdf-loading" id="pdfLoading" hidden>쪽 그리는 중…</div>
           </div>
-          <div class="pdf-loading" id="pdfLoading" hidden>쪽 그리는 중…</div>
+          <button type="button" class="pdf-side-arrow prev" id="pdfArrowPrev" aria-label="이전 쪽" title="이전 쪽">‹</button>
+          <button type="button" class="pdf-side-arrow next" id="pdfArrowNext" aria-label="다음 쪽" title="다음 쪽">›</button>
         </div>
       </div>
-      <input type="file" id="pdfInput" class="pdf-file-input" accept="application/pdf" aria-label="PDF 파일 고르기">
+      <input type="file" id="pdfInput" class="pdf-file-input" accept="application/pdf,.pdf" aria-label="PDF 파일 고르기">
     </section>
 
     <div class="quick-strip">
@@ -153,7 +157,7 @@
 <script src="toc-data.js?v=20261222a"></script>
 <script src="yt-map.js?v=20261222a"></script>
 <script src="data.js?v=20261222a"></script>
-<script src="pdf.min.js?v=20261222e"></script>
-<script src="app.js?v=20261222e"></script>
+<script src="pdf.min.js?v=20261222f"></script>
+<script src="app.js?v=20261222f"></script>
 </body>
 </html>

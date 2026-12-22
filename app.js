@@ -723,8 +723,14 @@
     $('pdfZoomV').textContent = Math.round(pdf.zoom * 100) + '%';
     $('pdfZoomOut').disabled = pdf.zoom <= PDF_ZOOMS[0];
     $('pdfZoomIn').disabled = pdf.zoom >= PDF_ZOOMS[PDF_ZOOMS.length - 1];
-    $('pdfPrev').disabled = pdf.page <= 1;
-    $('pdfNext').disabled = pdf.page >= total;
+    /* 첫 쪽/마지막 쪽 판정: 2쪽 펼침에선 현재 펼침의 마지막 쪽 기준(예: [206,207]이면 다음 없음) */
+    const curPages = spread ? pdfSpreadPages(pdf.page) : [pdf.page];
+    const atFirst = pdf.page <= 1;
+    const atLast = curPages[curPages.length - 1] >= total;
+    $('pdfPrev').disabled = atFirst;
+    $('pdfNext').disabled = atLast;
+    $('pdfArrowPrev').disabled = atFirst;
+    $('pdfArrowNext').disabled = atLast;
   }
 
   function pdfPlan() {
@@ -934,6 +940,8 @@
   });
   $('pdfPrev').addEventListener('click', () => pdfStep(-1));
   $('pdfNext').addEventListener('click', () => pdfStep(1));
+  $('pdfArrowPrev').addEventListener('click', () => pdfStep(-1));
+  $('pdfArrowNext').addEventListener('click', () => pdfStep(1));
   $('pdfSpread').addEventListener('click', pdfToggleSpread);
   $('pdfZoomOut').addEventListener('click', () => pdfSetZoom(-1));
   $('pdfZoomIn').addEventListener('click', () => pdfSetZoom(1));
