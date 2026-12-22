@@ -7,157 +7,118 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="치트키25 영상">
-<meta name="theme-color" content="#FCFAF7">
+<meta name="theme-color" content="#F2F2F7">
 <meta name="format-detection" content="telephone=no">
-<title>2025 전기기사 필기 치트키 · 아이패드 영상 학습</title>
+<title>2025 전기기사 필기 치트키 · 영상 전자책</title>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest?v=20261222a">
-<link rel="stylesheet" href="app.css?v=20261222f">
+<link rel="manifest" href="manifest.webmanifest?v=20261223a">
+<link rel="stylesheet" href="app.css?v=20261223a">
 </head>
 <body>
 
-<header class="topbar" id="topbar">
-  <div class="brand">
-    <div class="logo" aria-hidden="true">25</div>
-    <div class="title-wrap">
-      <small>전기기사 필기 2025 · 아이패드 영상 학습</small>
-      <b>종이교재 병행 · 영상 중심 학습</b>
-    </div>
+<!-- ── 상단 바(한 줄 슬림) ── -->
+<header class="bar" id="bar">
+  <button class="icon-btn" id="homeBtn" type="button" title="서재" aria-label="서재">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2 12 4.6l7.5 6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.6 10.4V19h10.8v-8.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button class="icon-btn" id="tocBtn" type="button" title="목차 (M)" aria-label="목차">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+  </button>
+  <div class="bar-title">
+    <h1 id="barTitle">전기기사 필기 치트키 2025</h1>
+    <span class="barpg" id="barPg" hidden>4–5 / 207</span>
   </div>
-  <nav class="subj-tabs" id="subjTabs" aria-label="과목 선택"></nav>
-  <button type="button" class="mobile-part-btn" id="mobilePartBtn" aria-label="PART 목록 열기">☰ PART</button>
+
+  <!-- 이론 보기 전용 도구 (한 줄 상단 바 안) -->
+  <div class="readtools" id="readTools" hidden>
+    <button class="gchip" id="barQuiz" type="button" hidden></button>
+    <span class="seg" id="spreadSeg" role="group" aria-label="쪽 보기">
+      <button type="button" data-sp="1">1쪽</button>
+      <button type="button" data-sp="2" class="on">2쪽</button>
+      <button type="button" data-sp="3">3쪽</button>
+    </span>
+    <span class="pzgrp" role="group" aria-label="페이지 크기 조절">
+      <button id="pzOut" type="button" title="축소" aria-label="축소">−</button>
+      <span class="pzval" id="pzVal">100%</span>
+      <button id="pzIn" type="button" title="확대" aria-label="확대">+</button>
+      <button class="pzfit" id="pzFit" type="button" title="화면에 맞추기">맞춤</button>
+    </span>
+    <a class="gchip drv-link" id="driveTop" target="_blank" rel="noopener noreferrer" title="Google Drive에서 2025 교재 PDF 열기 (새 탭)" hidden>📥 PDF (Drive)</a>
+  </div>
+
+  <div class="bar-right">
+    <button class="icon-btn ytbtn" id="ytBtn" type="button" title="유튜브 같이 보기" aria-label="유튜브 같이 보기" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.3 9.3v5.4l4.6-2.7z" fill="currentColor"/></svg>
+      <span>유튜브</span>
+    </button>
+    <button class="icon-btn" id="fsBtn" type="button" title="전체화면" aria-label="전체화면" aria-pressed="false">
+      <svg class="i-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.2V4h5.2M20 9.2V4h-5.2M4 14.8V20h5.2M20 14.8V20h-5.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="i-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 4v5.2H4M14.8 4v5.2H20M9.2 20v-5.2H4M14.8 20v-5.2H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="icon-btn" id="wrongBtn" type="button" title="오답노트" aria-label="오답노트">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <button class="icon-btn" id="setBtnTop" type="button" title="설정" aria-label="설정">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.4v2.1M12 18.5v2.1M4.8 7.9l1.8 1M17.4 15.1l1.8 1M4.8 16.1l1.8-1M17.4 8.9l1.8-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
 </header>
 
-<div class="scrim" id="scrim" hidden></div>
+<main id="stage"></main>
 
-<main class="main" id="main">
-  <aside class="parts" id="partsPanel" aria-label="PART 목록">
-    <div class="parts-head">
-      <div class="ph-row">
-        <span class="ph-title" id="partsTitle">회로이론 PART</span>
-        <button type="button" class="collapse-btn" id="collapseBtn" title="PART 패널 접기" aria-label="PART 패널 접기">‹ 접기</button>
-      </div>
-      <div class="ph-row2"><span class="ph-sub">종이교재 쪽수</span></div>
+<!-- ── 목차 서랍 ── -->
+<div id="drawer" class="drawer" hidden>
+  <div class="drawer-scrim" data-close></div>
+  <aside class="drawer-panel" role="dialog" aria-label="목차">
+    <div class="dr-head">
+      <b>목차</b>
+      <button class="icon-btn" id="drClose" type="button" aria-label="닫기">✕</button>
     </div>
-    <div class="parts-list" id="partsList"></div>
+    <div class="dr-body" id="drBody"></div>
   </aside>
+</div>
 
-  <button type="button" class="part-rail-btn" id="expandBtn" hidden aria-label="PART 목록 펼치기" title="PART 목록 펼치기">
-    <span class="rail-arrow" aria-hidden="true">›</span>
-    <span class="rail-text">PART 목록</span>
-  </button>
-
-  <section class="center" id="center" aria-label="영상 영역">
-    <div class="mode-bar" id="modeBar">
-      <div class="seg" id="modeSeg" role="tablist" aria-label="보기 종류">
-        <button type="button" data-mode="theory" id="modeTheory">▶ 이론 강의</button>
-        <button type="button" data-mode="cbt" id="modeCbt">▶ 소현쌤 기출풀이</button>
-        <button type="button" data-mode="pdf" id="modePdf">📖 PDF 교재</button>
-      </div>
-      <div class="book-badge" id="bookBadge">📖 2025 종이교재 p.4–5</div>
+<!-- 유튜브 같이 보기: 오른쪽 영상 칸(위: 영상 / 아래: 목차) -->
+<div class="ytgrip" id="ytGrip" title="끌어서 영상 크기 조절 · 더블클릭하면 기본 크기" hidden></div>
+<aside class="ytpane" id="ytPane" aria-label="유튜브 같이 보기" hidden>
+  <div class="yt-top" id="ytTop">
+    <div class="yt-bar">
+      <span class="yt-auto idle" id="ytAuto">⚡ 자동 연동 · 과목·PART를 고르면 그 강의로 이동합니다</span>
+      <button class="yt-mode" id="ytModeBtn" type="button" aria-pressed="false" title="유튜브 주소를 직접 붙여넣어 재생">직접 입력</button>
+      <button class="yt-close" id="ytClose" type="button" title="유튜브 칸 닫기" aria-label="유튜브 칸 닫기">✕</button>
     </div>
-
-    <div class="player" id="player">
-      <img class="player-bg" id="playerBg" alt="" aria-hidden="true">
-      <div class="player-shade" aria-hidden="true"></div>
-      <div class="player-poster" id="playerPoster" role="button" tabindex="0" aria-label="영상 재생">
-        <button type="button" class="play-btn" id="playBtn" aria-label="영상 재생">▶</button>
-        <div class="player-title" id="playerTitle"></div>
-        <div class="player-sub" id="playerSub"></div>
+    <div class="yt-kindbar">
+      <div class="seg ytkseg" id="ytKindSeg" role="group" aria-label="유튜브 영상 종류">
+        <button type="button" data-ytk="theory">▶ 이론 강의</button>
+        <button type="button" data-ytk="cbt">▶ 소현쌤 기출풀이</button>
       </div>
-      <div class="player-time" id="playerTime"></div>
-      <div class="player-frame" id="playerFrame" hidden></div>
     </div>
-
-    <div class="yt-info">
-      <div class="yt-info-txt">
-        <h3 id="infoTitle"></h3>
-        <p id="infoDesc"></p>
-      </div>
-      <div class="jumps" id="jumps"></div>
+    <form id="ytForm" hidden autocomplete="off">
+      <input id="ytUrl" type="text" placeholder="유튜브 주소 붙여넣기" autocomplete="off">
+      <button class="btn sm" type="submit">재생</button>
+    </form>
+    <div class="ytbox" id="ytBox">과목·PART를 고르면 그 강의가 열립니다</div>
+    <div class="yt-links-row">
+      <a id="ytOpen" target="_blank" rel="noopener noreferrer" hidden>▶ 유튜브에서 열기 ↗</a>
+      <a id="ytList" target="_blank" rel="noopener noreferrer" hidden>재생목록 ↗</a>
     </div>
+    <p id="ytNote" hidden></p>
+    <p id="ytWarn" hidden>지금은 파일을 직접 연 상태라 유튜브가 재생을 막을 수 있어요(오류 153). 인터넷 주소(GitHub Pages)로 열면 됩니다.</p>
+  </div>
+  <div class="ytsep" id="ytSep" hidden></div>
+  <div class="yttoc" id="ytToc" hidden></div>
+</aside>
 
-    <div class="yt-links">
-      <a id="ytOpen" href="#" target="_blank" rel="noopener">▶ 유튜브에서 열기(시각 포함)</a>
-      <a id="ytList" href="#" target="_blank" rel="noopener" hidden>재생목록 ↗</a>
-      <a id="drivePdf" class="drive-link" target="_blank" rel="noopener noreferrer" hidden>📥 교재 PDF (Drive)</a>
-      <span class="part-note" id="partNote"></span>
-    </div>
+<!-- PDF는 공개 저장소에 올리지 않고, 이 기기 브라우저(IndexedDB: ebook2025_ipad_pdf_v1)에 한 번만 저장한다 -->
+<input type="file" id="pdfInput" accept="application/pdf,.pdf" hidden aria-label="PDF 파일 고르기">
 
-    <section class="pdf-view" id="pdfView" hidden aria-label="PDF 교재">
-      <div class="pdf-empty" id="pdfEmpty" hidden>
-        <div class="pe-icon" aria-hidden="true">📖</div>
-        <h3>2025 전기기사 필기 치트키 PDF 등록</h3>
-        <p>이 기기에서 <b>한 번만</b> 고르면 브라우저 안(IndexedDB)에만 저장돼 다음부터 비밀번호 없이 바로 열립니다. 서버로 올라가지 않아요.</p>
-        <div class="pe-btns">
-          <label class="pe-btn pri" id="pdfPickBtn" for="pdfInput">📂 PDF 파일 고르기</label>
-          <a class="pe-btn" id="pdfDriveLink" target="_blank" rel="noopener noreferrer" hidden>📥 Google Drive에서 받기</a>
-        </div>
-        <small class="pe-note">Google Drive에서 받은 PDF 파일을 위 버튼으로 한 번 골라 주세요. 이 기기의 브라우저에만 저장되고 다른 기기·서버로 올라가지 않습니다.</small>
-        <div class="pe-msg" id="pdfEmptyMsg" hidden></div>
-      </div>
-      <div class="pdf-busy" id="pdfBusy" hidden>
-        <span class="pdf-spin" aria-hidden="true"></span>
-        <span id="pdfBusyTxt">저장된 PDF를 여는 중…</span>
-      </div>
-      <div class="pdf-reader" id="pdfReader" hidden>
-        <div class="pdf-bar" id="pdfBar">
-          <div class="pb-group">
-            <button type="button" class="pb-btn" id="pdfPrev" aria-label="이전 쪽">‹ 이전 쪽</button>
-            <span class="pb-page"><input type="number" id="pdfPageIn" min="1" value="4" inputmode="numeric" aria-label="현재 쪽수"><span class="pb-total" id="pdfTotal">/ 207</span></span>
-            <button type="button" class="pb-btn" id="pdfNext" aria-label="다음 쪽">다음 쪽 ›</button>
-          </div>
-          <div class="pb-group">
-            <button type="button" class="pb-btn" id="pdfSpread" aria-pressed="false" title="1쪽 보기 / 2쪽 펼침 전환">2쪽 펼침</button>
-            <span class="pb-zoom">
-              <button type="button" class="pb-btn sq" id="pdfZoomOut" aria-label="축소" title="축소">−</button>
-              <span class="pb-zoomv" id="pdfZoomV">100%</span>
-              <button type="button" class="pb-btn sq" id="pdfZoomIn" aria-label="확대" title="확대">+</button>
-            </span>
-          </div>
-          <div class="pb-group">
-            <label class="pb-btn" for="pdfInput">파일 다시 고르기</label>
-            <button type="button" class="pb-btn danger" id="pdfDelete">저장된 PDF 삭제</button>
-          </div>
-        </div>
-        <div class="pe-msg pdf-err" id="pdfErr" hidden></div>
-        <div class="pdf-stage-wrap" id="pdfStageWrap">
-          <div class="pdf-stage" id="pdfStage">
-            <div class="pdf-pages" id="pdfPages">
-              <canvas class="pdf-canvas" id="pdfCanvasA" aria-label="PDF 교재 쪽"></canvas>
-              <canvas class="pdf-canvas" id="pdfCanvasB" hidden aria-label="PDF 교재 오른쪽 쪽"></canvas>
-            </div>
-            <div class="pdf-loading" id="pdfLoading" hidden>쪽 그리는 중…</div>
-          </div>
-          <button type="button" class="pdf-side-arrow prev" id="pdfArrowPrev" aria-label="이전 쪽" title="이전 쪽">‹</button>
-          <button type="button" class="pdf-side-arrow next" id="pdfArrowNext" aria-label="다음 쪽" title="다음 쪽">›</button>
-        </div>
-      </div>
-      <input type="file" id="pdfInput" class="pdf-file-input" accept="application/pdf,.pdf" aria-label="PDF 파일 고르기">
-    </section>
+<div class="toast" id="toast" hidden></div>
 
-    <div class="quick-strip">
-      <div class="qbox"><small>현재 위치</small><b id="qPos">회로이론 PART 01</b></div>
-      <div class="qbox"><small>종이교재</small><b id="qPage">p.4 – 5 (2쪽)</b></div>
-      <div class="qbox"><small>회독 진행</small><b id="qMark">○ 0 · △ 0 · ✕ 0</b></div>
-    </div>
-  </section>
-
-  <aside class="right" id="rightPanel" aria-label="문제 카드">
-    <div class="r-head"><b id="rTitle">소현쌤 영상 문제 화면</b><span id="rSub">오타 0% 원본 캡처</span></div>
-    <div class="r-tools" id="rTools">
-      <div class="filters" id="markFilters" role="group" aria-label="회독 필터"></div>
-      <button type="button" class="ans-global" id="ansToggleAll">정답 모두 보기</button>
-    </div>
-    <div class="r-list" id="cards"></div>
-  </aside>
-</main>
-
-<script src="toc-data.js?v=20261222a"></script>
-<script src="yt-map.js?v=20261222a"></script>
-<script src="data.js?v=20261222a"></script>
-<script src="pdf.min.js?v=20261222f"></script>
-<script src="app.js?v=20261222f"></script>
+<script src="toc-data.js?v=20261223a"></script>
+<script src="yt-map.js?v=20261223a"></script>
+<script src="data.js?v=20261223a"></script>
+<script src="pdf.min.js?v=20261223a"></script>
+<script src="app.js?v=20261223a"></script>
 </body>
 </html>
