@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="치트키25 영상">
+<meta name="theme-color" content="#FCFAF7">
+<meta name="format-detection" content="telephone=no">
+<title>2025 전기기사 필기 치트키 · 아이패드 영상 학습</title>
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest?v=20261222a">
+<link rel="stylesheet" href="app.css?v=20261222b">
+</head>
+<body>
+
+<header class="topbar" id="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">25</div>
+    <div class="title-wrap">
+      <small>전기기사 필기 2025 · 아이패드 영상 학습</small>
+      <b>종이교재 병행 · 영상 중심 학습</b>
+    </div>
+  </div>
+  <nav class="subj-tabs" id="subjTabs" aria-label="과목 선택"></nav>
+  <button type="button" class="mobile-part-btn" id="mobilePartBtn" aria-label="PART 목록 열기">☰ PART</button>
+</header>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<main class="main" id="main">
+  <aside class="parts" id="partsPanel" aria-label="PART 목록">
+    <div class="parts-head">
+      <div class="ph-row">
+        <span class="ph-title" id="partsTitle">회로이론 PART</span>
+        <button type="button" class="collapse-btn" id="collapseBtn" title="PART 패널 접기" aria-label="PART 패널 접기">‹ 접기</button>
+      </div>
+      <div class="ph-row2"><span class="ph-sub">종이교재 쪽수</span></div>
+    </div>
+    <div class="parts-list" id="partsList"></div>
+  </aside>
+
+  <button type="button" class="part-rail-btn" id="expandBtn" hidden aria-label="PART 목록 펼치기" title="PART 목록 펼치기">
+    <span class="rail-arrow" aria-hidden="true">›</span>
+    <span class="rail-text">PART 목록</span>
+  </button>
+
+  <section class="center" id="center" aria-label="영상 영역">
+    <div class="mode-bar" id="modeBar">
+      <div class="seg" id="modeSeg" role="tablist" aria-label="강의 종류">
+        <button type="button" data-mode="theory" id="modeTheory">▶ 이론 강의</button>
+        <button type="button" data-mode="cbt" id="modeCbt">▶ 소현쌤 기출풀이</button>
+      </div>
+      <div class="book-badge" id="bookBadge">📖 2025 종이교재 p.4–5</div>
+    </div>
+
+    <div class="player" id="player">
+      <img class="player-bg" id="playerBg" alt="" aria-hidden="true">
+      <div class="player-shade" aria-hidden="true"></div>
+      <div class="player-poster" id="playerPoster" role="button" tabindex="0" aria-label="영상 재생">
+        <button type="button" class="play-btn" id="playBtn" aria-label="영상 재생">▶</button>
+        <div class="player-title" id="playerTitle"></div>
+        <div class="player-sub" id="playerSub"></div>
+      </div>
+      <div class="player-time" id="playerTime"></div>
+      <div class="player-frame" id="playerFrame" hidden></div>
+    </div>
+
+    <div class="yt-info">
+      <div class="yt-info-txt">
+        <h3 id="infoTitle"></h3>
+        <p id="infoDesc"></p>
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+
+    <div class="yt-links">
+      <a id="ytOpen" href="#" target="_blank" rel="noopener">▶ 유튜브에서 열기(시각 포함)</a>
+      <a id="ytList" href="#" target="_blank" rel="noopener" hidden>재생목록 ↗</a>
+      <a id="drivePdf" class="drive-link" target="_blank" rel="noopener noreferrer" hidden>📥 교재 PDF (Drive)</a>
+      <span class="part-note" id="partNote"></span>
+    </div>
+
+    <div class="quick-strip">
+      <div class="qbox"><small>현재 위치</small><b id="qPos">회로이론 PART 01</b></div>
+      <div class="qbox"><small>종이교재</small><b id="qPage">p.4 – 5 (2쪽)</b></div>
+      <div class="qbox"><small>회독 진행</small><b id="qMark">○ 0 · △ 0 · ✕ 0</b></div>
+    </div>
+  </section>
+
+  <aside class="right" id="rightPanel" aria-label="문제 카드">
+    <div class="r-head"><b id="rTitle">소현쌤 영상 문제 화면</b><span id="rSub">오타 0% 원본 캡처</span></div>
+    <div class="r-tools" id="rTools">
+      <div class="filters" id="markFilters" role="group" aria-label="회독 필터"></div>
+      <button type="button" class="ans-global" id="ansToggleAll">정답 모두 보기</button>
+    </div>
+    <div class="r-list" id="cards"></div>
+  </aside>
+</main>
+
+<script src="toc-data.js?v=20261222a"></script>
+<script src="yt-map.js?v=20261222a"></script>
+<script src="data.js?v=20261222a"></script>
+<script src="app.js?v=20261222b"></script>
+</body>
+</html>
