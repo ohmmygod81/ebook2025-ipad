@@ -1,9 +1,12 @@
 /* ebook2025-ipad · 아이패드 가로(1180×820) 영상 위주 3단 학습 앱
    - 왼쪽: 과목 PART 목록(종이교재 쪽수·문제 수/영상 길이·이론 시각·회독 요약, 접기/펼치기)
-   - 가운데: ▶ 이론 강의 / ▶ 소현쌤 기출풀이 전환 바 + 종이교재 배지 + 16:9 유튜브 플레이어
+   - 가운데: ▶ 이론 강의 / ▶ 소현쌤 기출풀이 / 📖 PDF 교재 전환 바 + 종이교재 배지
+              · 이론·기출풀이: 16:9 유튜브 플레이어
+              · PDF 교재: 이 기기에서 한 번 고른 2025 PDF를 IndexedDB에 저장해 PDF.js로 바로 보는 뷰어
+                (PART를 바꾸면 그 PART 첫 쪽으로 자동 이동, 1쪽/2쪽 펼침·확대·쪽수 이동)
    - 오른쪽: 회로이론 001~099 문제 카드(문제 ↔ 손글씨 풀이 토글, 정답 가림, ○/△/✕ 회독, 문제·풀이 시작)
               + 나머지 5과목은 안내 + PART 바로가기 카드
-   저장소: localStorage 'ebook2025_ipad_v1_*' (기존 2027판·ebook2025와 분리) */
+   저장소: localStorage 'ebook2025_ipad_v1_*', PDF는 IndexedDB 'ebook2025_ipad_pdf_v1' (2027판·ebook2025와 분리) */
 (function () {
   'use strict';
   const D = window.EBOOK25, TOC = window.BOOK_TOC, YT = window.YTMAP2025 || {};
@@ -82,8 +85,8 @@
     return { vid: v, sec: 0, title: `${cb.title} PART ${pad2(pno)}`, note: (cb.notes && cb.notes[String(pno)]) || '', list: cb.list || '', kind: 'cbt' };
   }
 
-  // 초기 모드·문제 복원
-  if (!mode || (mode !== 'theory' && mode !== 'cbt')) mode = subject === 'circuit' ? 'cbt' : 'theory';
+  // 초기 모드·문제 복원 (mode: theory | cbt | pdf)
+  if (!mode || (mode !== 'theory' && mode !== 'cbt' && mode !== 'pdf')) mode = subject === 'circuit' ? 'cbt' : 'theory';
   if (mode === 'cbt' && subject !== 'circuit' && !cbtTarget(subject, part)) mode = 'theory';
   (function initProblem() {
     if (subject !== 'circuit') { problem = null; return; }
@@ -219,13 +222,16 @@
     const po = partObj();
     const cbtOk = subject === 'circuit' || !!cbtTarget(subject, part);
     if (!cbtOk && mode === 'cbt') mode = 'theory';
-    const mT = $('modeTheory'), mC = $('modeCbt');
+    const mT = $('modeTheory'), mC = $('modeCbt'), mP = $('modePdf');
     mT.classList.toggle('on', mode === 'theory');
     mC.classList.toggle('on', mode === 'cbt');
+    mP.classList.toggle('on', mode === 'pdf');
     mT.setAttribute('aria-selected', mode === 'theory');
     mC.setAttribute('aria-selected', mode === 'cbt');
+    mP.setAttribute('aria-selected', mode === 'pdf');
     mC.disabled = !cbtOk;
     mC.title = cbtOk ? '배러데이 소현쌤 기출풀이' : '전기설비기술기준 기출풀이 영상 없음';
+    mP.title = '2025 PDF 교재 보기 (이 기기에서 한 번 고르면 바로 열림)';
     $('bookBadge').textContent = `📖 2025 종이교재 ${pageRange(po)}`;
   }
 
@@ -417,6 +423,7 @@
     renderPlayer();
     renderInfo();
     renderLinks();
+    renderPdfView();
     renderQuick();
     renderRight();
   }
@@ -426,7 +433,7 @@
     opts = opts || {};
     if (!D.problems[no]) return;
     problem = no;
-    if (!opts.keepMode) mode = 'cbt';
+    if (!opts.keepMode && mode !== 'pdf') mode = 'cbt';   // PDF 교재를 보면서 카드만 골라도 PDF 모드 유지
     persist();
     if (!opts.silent) render();
   }
@@ -440,21 +447,25 @@
     else problem = null;
     resetListScroll = true;
     persist();
+    // PDF 모드에서는 PART를 바꾼 첫 쪽으로 자동 점프한다
+    if (mode === 'pdf' && pdf.doc) pdfGoto(po.start, { force: true });
     if (!opts.silent) render();
   }
   function selectSubject(sid) {
     if (!D.subjects[sid]) return;
+    const keepPdf = mode === 'pdf';
     subject = sid;
     const s = D.subjects[sid];
     let pno = parseInt(partMap[sid], 10);
     if (!pno || !s.parts.some(p => p.no === pno)) pno = s.parts[0].no;
     part = pno; partMap[sid] = pno;
-    mode = sid === 'circuit' ? 'cbt' : 'theory';
+    mode = keepPdf ? 'pdf' : (sid === 'circuit' ? 'cbt' : 'theory');
     if (sid === 'circuit') {
       const po = partObj(); const saved = sGet('problem', '');
       problem = (saved && po.problems.includes(saved)) ? saved : (po.problems[0] || null);
     } else problem = null;
     resetListScroll = true;
+    if (keepPdf && pdf.doc) pdfGoto(partObj().start, { force: true });
     persist();
     closeDrawer();
     render();
@@ -508,6 +519,7 @@
     $('main').classList.toggle('collapsed', collapsed);
     $('expandBtn').hidden = !collapsed;
     $('collapseBtn').textContent = '‹ 접기';
+    pdfOnResize();
   }
   function openDrawer() {
     $('partsPanel').classList.add('open');
@@ -533,6 +545,368 @@
     }
   }
 
+  /* ── PDF 교재 (PDF.js + IndexedDB 1회 등록) ──
+     - 이 기기에서 한 번만 PDF 파일을 고르면 IndexedDB 'ebook2025_ipad_pdf_v1'에만 저장
+       (서버·GitHub로 올라가지 않음). 다음부터는 파일을 다시 고르지 않고 바로 렌더링.
+     - PART·과목을 바꾸면 toc-data.js의 시작 쪽으로 자동 점프, 1쪽/2쪽 펼침·확대·쪽수 이동. */
+  const PDF_DB_NAME = 'ebook2025_ipad_pdf_v1';
+  const idb = (() => {
+    let dbp = null;
+    const open = () => {
+      if (dbp) return dbp;
+      dbp = new Promise((res, rej) => {
+        if (!window.indexedDB) { rej(new Error('indexedDB unavailable')); return; }
+        const rq = indexedDB.open(PDF_DB_NAME, 1);
+        rq.onupgradeneeded = () => {
+          const db = rq.result;
+          if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+        };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error || new Error('idb open error'));
+      }).catch(e => { dbp = null; throw e; });
+      return dbp;
+    };
+    function run(store, mode, fn) {
+      return open().then(db => new Promise((res, rej) => {
+        const t = db.transaction(store, mode);
+        const rq = fn(t.objectStore(store));
+        let out;
+        rq.onsuccess = () => { out = rq.result; };
+        t.oncomplete = () => res(out);
+        t.onerror = () => rej(t.error || new Error('idb tx error'));
+        t.onabort = () => rej(t.error || new Error('idb tx abort'));
+      }));
+    }
+    return {
+      get: (s, k) => run(s, 'readonly', st => st.get(k)),
+      put: (s, v, k) => run(s, 'readwrite', st => st.put(v, k)),
+      del: (s, k) => run(s, 'readwrite', st => st.delete(k))
+    };
+  })();
+
+  const PDF_ZOOMS = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
+  /* 기본 펈침: 2쪽을 페도 한 쪽이 300px 이상으로 읽을 만큼 가운데가 넓을 때만(노트북 1366×768 이상).
+     아이패드 1180×820(가운데 560px)처럼 좁으면 1쪽으로 펼쳐 글자를 크게 보여 준다.
+     값은 창 너비 기준(왼쪽 PART 패널을 접어도 기본값이 바뀌지 않아 페이지가 그대로 커진다). */
+  const pdfDefaultSpread = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    if (w < 1000 || h < 560) return false;
+    let left = 230, right = 390;
+    if (w >= 1680) { left = 230; right = 390; }
+    else if (w >= 1440) { left = 220; right = 380; }
+    else if (w >= 1280) { left = 220; right = 370; }
+    else if (w >= 861) { left = (w <= 1080) ? 200 : 230; right = (w <= 1080) ? 340 : 390; }
+    const center = w - left - right - 32;
+    const perW = (center - 20 - 8) / 2;
+    return perW >= 300;
+  };
+  const pdf = {
+    checked: false,    // IndexedDB 확인 완료
+    ready: false,      // 저장된 PDF 있음
+    busy: false,       // 파일 저장·열기 진행 중
+    opening: null,
+    doc: null,
+    numPages: 0,
+    dims: null,
+    page: 1,
+    zoom: 1,
+    spreadPref: (() => { const v = sGet('pdf_spread', ''); return v === '1' ? true : v === '0' ? false : null; })(),
+    shown: [],
+    fileName: '',
+    err: '',
+    lastKey: '',
+    scrollReset: false,
+    renderSeq: 0,
+    renderCount: 0,
+    chain: Promise.resolve(),
+    tasks: []
+  };
+  const pdfEffectiveSpread = () => pdf.spreadPref == null ? pdfDefaultSpread() : pdf.spreadPref;  function pdfSpreadPages(p) {
+    if (p <= 1) return [1];
+    const s = p % 2 === 0 ? p : p - 1;
+    return s + 1 <= pdf.numPages ? [s, s + 1] : [s];
+  }
+  function pdfOpenBuf(buf) {
+    if (typeof pdfjsLib === 'undefined') return Promise.reject(new Error('PDF.js를 불러오지 못했어요'));
+    try { pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js'; } catch (e) { }
+    const copy = buf.slice(0);   // PDF.js가 worker로 넘기며 원본 버퍼를 detach하지 않게 복사본 전달
+    return pdfjsLib.getDocument({ data: new Uint8Array(copy), isEvalSupported: false }).promise;
+  }
+  async function pdfLoadDocFromDb() {
+    const buf = await idb.get('files', 'pdf');
+    if (!buf) return null;
+    const doc = await pdfOpenBuf(buf);
+    pdf.doc = doc;
+    pdf.numPages = doc.numPages;
+    try {
+      const pg = await doc.getPage(1);
+      const vp = pg.getViewport({ scale: 1 });
+      pdf.dims = { w: vp.width, h: vp.height };
+      pg.cleanup();
+    } catch (e) { pdf.dims = { w: 612, h: 859 }; }
+    return doc;
+  }
+  function pdfEnsureDoc() {
+    if (pdf.doc) return Promise.resolve(pdf.doc);
+    if (pdf.opening) return pdf.opening.then(() => pdf.doc, () => pdf.doc);
+    const run = pdfLoadDocFromDb().catch(e => {
+      console.warn('pdf open', e);
+      pdf.err = '저장된 PDF를 열지 못했어요. "파일 다시 고르기"로 다시 등록해 주세요.';
+      return null;
+    });
+    pdf.opening = run;
+    run.then(() => { if (pdf.opening === run) pdf.opening = null; });
+    return run.then(() => pdf.doc, () => pdf.doc);
+  }
+  async function pdfInit() {
+    try {
+      const meta = await idb.get('meta', 'pdfmeta');
+      if (meta && meta.pageCount) { pdf.ready = true; pdf.numPages = meta.pageCount; pdf.fileName = meta.name || ''; }
+    } catch (e) { console.warn('pdf db', e); }
+    pdf.checked = true;
+    if (mode === 'pdf') renderPdfView();
+  }
+  function pdfApplyDriveLink() {
+    const a = $('pdfDriveLink'); if (!a) return;
+    const url = String(DRIVE_PDF_URL || '').trim();
+    if (/^https?:\/\//i.test(url)) {
+      a.href = url;
+      a.hidden = false;
+      a.title = 'Google Drive에서 2025 전기기사 필기 치트키 교재 PDF 받기 (새 탭)';
+    } else {
+      a.removeAttribute('href');
+      a.hidden = true;
+      a.removeAttribute('title');
+    }
+  }
+
+  function renderPdfView() {
+    const isPdf = mode === 'pdf';
+    $('center').classList.toggle('pdf-mode', isPdf);
+    $('pdfView').hidden = !isPdf;
+    if (!isPdf) return;
+    const hasDoc = !!pdf.doc;
+    const waiting = !pdf.checked || pdf.busy || (pdf.ready && !pdf.doc && !pdf.err);
+    $('pdfReader').hidden = !hasDoc;
+    $('pdfEmpty').hidden = hasDoc || waiting;
+    $('pdfBusy').hidden = !(waiting && !hasDoc);
+    if (waiting && !hasDoc) {
+      $('pdfBusyTxt').textContent = !pdf.checked ? '저장된 PDF 확인 중…' : (pdf.busy ? 'PDF를 저장하고 여는 중…' : '저장된 PDF를 여는 중…');
+    }
+    const em = $('pdfEmptyMsg');
+    if (em) { em.textContent = pdf.err || ''; em.hidden = !pdf.err; }
+    const er = $('pdfErr');
+    if (er) { er.textContent = pdf.err || ''; er.hidden = !(pdf.err && hasDoc); }
+    if (hasDoc) {
+      updatePdfToolbar();
+      pdfScheduleRender();
+    } else if (pdf.checked && pdf.ready && !pdf.opening && !pdf.err && !pdf.busy) {
+      pdfEnsureDoc().then(doc => {
+        if (doc) { pdf.page = Math.max(1, Math.min(doc.numPages, partObj().start || 1)); pdf.scrollReset = true; }
+        renderPdfView();
+      });
+    }
+  }
+
+  function updatePdfToolbar() {
+    const total = pdf.numPages || 207;
+    $('pdfTotal').textContent = `/ ${total}`;
+    const inp = $('pdfPageIn');
+    inp.max = String(total);
+    if (document.activeElement !== inp) inp.value = String(Math.min(Math.max(1, pdf.page), total));
+    const spread = pdfEffectiveSpread();
+    const sp = $('pdfSpread');
+    sp.textContent = spread ? '2쪽 펼침' : '1쪽 보기';
+    sp.classList.toggle('on', spread);
+    sp.setAttribute('aria-pressed', spread ? 'true' : 'false');
+    $('pdfZoomV').textContent = Math.round(pdf.zoom * 100) + '%';
+    $('pdfZoomOut').disabled = pdf.zoom <= PDF_ZOOMS[0];
+    $('pdfZoomIn').disabled = pdf.zoom >= PDF_ZOOMS[PDF_ZOOMS.length - 1];
+    $('pdfPrev').disabled = pdf.page <= 1;
+    $('pdfNext').disabled = pdf.page >= total;
+  }
+
+  function pdfPlan() {
+    const stage = $('pdfStage');
+    const spread = pdfEffectiveSpread();
+    const pages = spread ? pdfSpreadPages(pdf.page) : [pdf.page];
+    const gap = 8;
+    const availW = Math.max(120, stage.clientWidth - 20);
+    const dims = pdf.dims || { w: 612, h: 859 };
+    const ratio = dims.w / dims.h;
+    const perW = pages.length > 1 ? (availW - gap) / 2 : availW;
+    /* 100% = 가운데 영역 가로에 꽉 채우기(쪽이 길면 세로 스크롤, 확대/축소로 조절) */
+    const w = Math.max(80, Math.floor(perW * pdf.zoom));
+    const h = Math.round(w / ratio);
+    return { pages, w, h, gap };
+  }
+  function pdfScheduleRender(force) {
+    if (!pdf.doc || mode !== 'pdf' || !pdf.checked) return;
+    const stage = $('pdfStage');
+    if (!stage || stage.clientWidth < 10) return;
+    const plan = pdfPlan();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const key = plan.pages.join(',') + '|' + plan.w + 'x' + plan.h + '@' + dpr;
+    if (!force && key === pdf.lastKey) { updatePdfToolbar(); return; }
+    pdf.lastKey = key;
+    const seq = ++pdf.renderSeq;
+    $('pdfLoading').hidden = false;
+    pdf.chain = pdf.chain
+      .then(() => pdfDoRender(seq, plan, dpr))
+      .catch(e => { if (!/cancel/i.test(String(e && e.name || e))) console.warn('pdf render', e); })
+      .then(() => { if (seq === pdf.renderSeq) { try { $('pdfLoading').hidden = true; } catch (e) { } } });
+  }
+  async function pdfDoRender(seq, plan, dpr) {
+    if (seq !== pdf.renderSeq || !pdf.doc || mode !== 'pdf') return;
+    for (const t of pdf.tasks) { try { t.cancel(); } catch (e) { } }
+    pdf.tasks = [];
+    const canvases = [$('pdfCanvasA'), $('pdfCanvasB')];
+    for (let i = 0; i < 2; i++) {
+      const c = canvases[i];
+      if (i < plan.pages.length) c.hidden = false;
+      else { c.hidden = true; c.removeAttribute('data-page'); }
+    }
+    $('pdfPages').style.gap = plan.gap + 'px';
+    for (let i = 0; i < plan.pages.length; i++) {
+      const p = plan.pages[i], c = canvases[i];
+      const page = await pdf.doc.getPage(p);
+      if (seq !== pdf.renderSeq) { try { page.cleanup(); } catch (e) { } return; }
+      const base = page.getViewport({ scale: 1 });
+      const pixW = Math.min(2000, plan.w * dpr);   // 아주 넓은 화면에서 캔버스 메모리 폭주 방지
+      const vp = page.getViewport({ scale: pixW / base.width });
+      c.width = Math.max(1, Math.round(vp.width));
+      c.height = Math.max(1, Math.round(vp.height));
+      c.style.width = plan.w + 'px';
+      c.style.height = plan.h + 'px';
+      c.dataset.page = String(p);
+      const ctx = c.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      const task = page.render({ canvasContext: ctx, viewport: vp });
+      pdf.tasks.push(task);
+      try { await task.promise; } catch (e) { if (seq !== pdf.renderSeq) { try { page.cleanup(); } catch (e2) { } return; } throw e; }
+      if (seq !== pdf.renderSeq) { try { page.cleanup(); } catch (e) { } return; }
+      try { page.cleanup(); } catch (e) { }
+    }
+    if (seq !== pdf.renderSeq) return;
+    pdf.shown = plan.pages.slice();
+    pdf.renderCount++;
+    $('pdfStage').dataset.rendered = plan.pages.join(',');
+    $('pdfLoading').hidden = true;
+    if (pdf.scrollReset) {
+      pdf.scrollReset = false;
+      const st = $('pdfStage'); st.scrollTop = 0; st.scrollLeft = 0;
+    }
+    updatePdfToolbar();
+  }
+
+  function pdfGoto(p, opts) {
+    opts = opts || {};
+    const total = pdf.numPages || 207;
+    p = Math.max(1, Math.min(total, Math.round(Number(p) || 1)));
+    if (p === pdf.page && !opts.force) { updatePdfToolbar(); return; }
+    pdf.page = p;
+    if (opts.scroll !== false) pdf.scrollReset = true;
+    updatePdfToolbar();
+    pdfScheduleRender();
+  }
+  function pdfStep(delta) {
+    if (!pdf.doc) return;
+    const total = pdf.numPages || 1;
+    let t;
+    if (pdfEffectiveSpread()) {
+      const s = pdfSpreadPages(pdf.page)[0];
+      t = delta > 0 ? (s === 1 ? 2 : s + 2) : (s <= 2 ? 1 : s - 2);
+    } else t = pdf.page + delta;
+    t = Math.max(1, Math.min(total, t));
+    pdfGoto(t);
+  }
+  function pdfToggleSpread() {
+    const cur = pdfEffectiveSpread();
+    pdf.spreadPref = !cur;
+    sSet('pdf_spread', pdf.spreadPref ? '1' : '0');
+    pdf.scrollReset = true;
+    updatePdfToolbar();
+    pdfScheduleRender();
+  }
+  function pdfSetZoom(dir) {
+    let i = PDF_ZOOMS.findIndex(z => Math.abs(z - pdf.zoom) < 0.001);
+    if (i < 0) { i = PDF_ZOOMS.findIndex(z => z >= pdf.zoom); if (i < 0) i = PDF_ZOOMS.length - 1; }
+    i = Math.max(0, Math.min(PDF_ZOOMS.length - 1, i + dir));
+    if (PDF_ZOOMS[i] === pdf.zoom) { updatePdfToolbar(); return; }
+    pdf.zoom = PDF_ZOOMS[i];
+    updatePdfToolbar();
+    pdfScheduleRender();
+  }
+  let pdfResizeTimer = 0;
+  function pdfOnResize() {
+    clearTimeout(pdfResizeTimer);
+    pdfResizeTimer = setTimeout(() => { if (mode === 'pdf' && pdf.doc) pdfScheduleRender(); }, 120);
+  }
+
+  async function pdfHandleFile(file) {
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name || '') && file.type !== 'application/pdf') {
+      pdf.err = 'PDF 파일만 열 수 있어요. (.pdf 파일을 골라 주세요)';
+      renderPdfView();
+      return;
+    }
+    const prev = { doc: pdf.doc, numPages: pdf.numPages, ready: pdf.ready, dims: pdf.dims, fileName: pdf.fileName, page: pdf.page };
+    pdf.busy = true; pdf.err = '';
+    if (mode !== 'pdf') mode = 'pdf';
+    renderPdfView();
+    try {
+      const buf = await file.arrayBuffer();
+      const doc = await pdfOpenBuf(buf);
+      let saved = true;
+      try {
+        await idb.put('files', buf, 'pdf');
+        await idb.put('meta', { name: file.name || 'book2025.pdf', pageCount: doc.numPages, ts: Date.now() }, 'pdfmeta');
+      } catch (e) { console.warn('pdf idb put', e); saved = false; }
+      if (prev.doc && prev.doc !== doc) { try { prev.doc.destroy(); } catch (e) { } }
+      pdf.doc = doc; pdf.numPages = doc.numPages; pdf.fileName = file.name || ''; pdf.ready = saved;
+      try {
+        const pg = await doc.getPage(1);
+        const vp = pg.getViewport({ scale: 1 });
+        pdf.dims = { w: vp.width, h: vp.height };
+        pg.cleanup();
+      } catch (e) { pdf.dims = { w: 612, h: 859 }; }
+      pdf.page = Math.max(1, Math.min(doc.numPages, (mode === 'pdf' && partObj().start) || 1));
+      pdf.zoom = 1;
+      pdf.scrollReset = true;
+      pdf.lastKey = '';
+      pdf.err = saved ? '' : '브라우저 저장 공간이 부족해 이번에만 열려요. 다음에 다시 골라야 할 수 있어요.';
+      pdf.busy = false;
+      persist();
+      render();
+    } catch (e) {
+      console.error('pdf open', e);
+      pdf.busy = false;
+      pdf.doc = prev.doc; pdf.numPages = prev.numPages; pdf.ready = prev.ready; pdf.dims = prev.dims; pdf.fileName = prev.fileName; pdf.page = prev.page;
+      pdf.err = (e && (e.name === 'PasswordException' || /password/i.test(String(e && e.message))))
+        ? '비밀번호가 걸린 PDF는 열 수 없어요. 비밀번호 없는 원본 파일을 골라 주세요.'
+        : 'PDF를 열지 못했어요. 파일이 손상되지 않았는지 확인하고 다른 파일로 다시 시도해 주세요.';
+      render();
+    }
+  }
+
+  async function pdfDeleteSaved() {
+    try { await idb.del('files', 'pdf'); await idb.del('meta', 'pdfmeta'); } catch (e) { console.warn('pdf del', e); }
+    pdf.renderSeq++;
+    for (const t of pdf.tasks) { try { t.cancel(); } catch (e) { } }
+    pdf.tasks = [];
+    if (pdf.doc) { try { pdf.doc.destroy(); } catch (e) { } }
+    pdf.doc = null; pdf.numPages = 0; pdf.ready = false; pdf.busy = false; pdf.err = '';
+    pdf.shown = []; pdf.lastKey = ''; pdf.fileName = ''; pdf.zoom = 1;
+    $('pdfStage').removeAttribute('data-rendered');
+    $('pdfCanvasA').removeAttribute('data-page');
+    $('pdfCanvasB').removeAttribute('data-page');
+    $('pdfCanvasB').hidden = true;
+    $('pdfLoading').hidden = true;
+    renderPdfView();
+  }
+
   /* ── 이벤트 연결 ── */
   $('subjTabs').addEventListener('click', e => {
     const b = e.target.closest('button[data-sid]'); if (!b) return;
@@ -550,8 +924,32 @@
     if (nm === mode) return;
     if (nm === 'cbt' && subject !== 'circuit' && !cbtTarget(subject, part)) return;
     mode = nm;
+    if (nm === 'pdf') {
+      pdf.page = Math.max(1, Math.min(pdf.numPages || 207, partObj().start || 1));
+      pdf.scrollReset = true;
+      pdf.lastKey = '';
+    }
     persist();
     render();
+  });
+  $('pdfPrev').addEventListener('click', () => pdfStep(-1));
+  $('pdfNext').addEventListener('click', () => pdfStep(1));
+  $('pdfSpread').addEventListener('click', pdfToggleSpread);
+  $('pdfZoomOut').addEventListener('click', () => pdfSetZoom(-1));
+  $('pdfZoomIn').addEventListener('click', () => pdfSetZoom(1));
+  $('pdfDelete').addEventListener('click', pdfDeleteSaved);
+  $('pdfPageIn').addEventListener('change', e => {
+    const v = parseInt(e.target.value, 10);
+    if (isFinite(v)) pdfGoto(v); else updatePdfToolbar();
+    e.target.value = String(Math.min(Math.max(1, pdf.page), pdf.numPages || 207));
+  });
+  $('pdfPageIn').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  });
+  $('pdfInput').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (f) pdfHandleFile(f);
   });
   $('jumps').addEventListener('click', e => {
     const b = e.target.closest('button[data-jump]'); if (!b) return;
@@ -607,21 +1005,40 @@
   $('collapseBtn').addEventListener('click', toggleCollapse);
   $('expandBtn').addEventListener('click', () => {
     collapsed = false; sSet('collapsed', '0'); applyCollapsed();
+    pdfOnResize();
   });
   $('mobilePartBtn').addEventListener('click', openDrawer);
   $('scrim').addEventListener('click', closeDrawer);
-  window.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
-  window.addEventListener('resize', () => { if (!isMobile()) closeDrawer(); });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeDrawer();
+    if (mode === 'pdf' && pdf.doc && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); pdfStep(1); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); pdfStep(-1); }
+    }
+  });
+  window.addEventListener('resize', () => { if (!isMobile()) closeDrawer(); pdfOnResize(); });
 
   /* ── 시작 ── */
   applyDriveLink();
+  pdfApplyDriveLink();
   applyCollapsed();
   render();
   persist();   // 기본값도 같은 prefix로 정리 저장
+  pdfInit();
 
   // 검증용 상태 노출
   window.ebook25ipad = {
     state() { return { subject, part, problem, mode, collapsed, filter, marks: Object.assign({}, marks), views: Object.assign({}, views), revealed: Object.assign({}, revealed), playerActive, frameKey, filterOrder: FILTERS.map(f => f[0]) }; },
-    target() { return currentTarget(); }
+    target() { return currentTarget(); },
+    pdfState() {
+      return {
+        checked: pdf.checked, ready: pdf.ready, busy: pdf.busy, numPages: pdf.numPages, page: pdf.page,
+        spread: pdfEffectiveSpread(), zoom: pdf.zoom, shown: (pdf.shown || []).slice(),
+        renderCount: pdf.renderCount,
+        dims: pdf.dims ? { w: pdf.dims.w, h: pdf.dims.h } : null, err: pdf.err, fileName: pdf.fileName,
+        rendered: $('pdfStage').dataset.rendered || '', canvasA: $('pdfCanvasA').dataset.page || '',
+        canvasB: $('pdfCanvasB').dataset.page || '', canvasBHidden: $('pdfCanvasB').hidden
+      };
+    }
   };
 })();

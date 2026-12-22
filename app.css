@@ -272,6 +272,77 @@ a{color:inherit}
 }
 .empty-box button{margin-top:8px;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand);font-weight:800;border-radius:8px;padding:5px 10px;font-size:11.5px;cursor:pointer}
 
+/* ── PDF 교재 뷰어 (PDF.js + IndexedDB 1회 등록) ──
+   가운데 메인 영역을 차지하고, 오른쪽 문제 카드 패널은 그대로 두어 PDF와 문제·회독을 나란히 본다. */
+.center.pdf-mode{overflow:hidden}
+.center.pdf-mode .player,.center.pdf-mode .yt-info,.center.pdf-mode .yt-links{display:none}
+.pdf-view{flex:1;min-height:0;display:flex;flex-direction:column}
+.pdf-empty{
+  margin:auto;max-width:470px;width:100%;background:var(--surface);border:1px solid var(--line);
+  border-radius:18px;padding:26px 26px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;
+  gap:10px;box-shadow:0 10px 26px rgba(31,26,23,.07);
+}
+.pe-icon{
+  width:56px;height:56px;border-radius:16px;background:var(--brand-soft);border:1px solid var(--brand-line);
+  display:grid;place-items:center;font-size:28px;
+}
+.pdf-empty h3{margin:0;font-size:17px;line-height:1.35;color:var(--ink)}
+.pdf-empty p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.6}
+.pdf-empty p b{color:var(--ink)}
+.pe-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.pe-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:10px 16px;border-radius:11px;
+  font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer;text-decoration:none;line-height:1.2;
+  border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand);
+}
+.pe-btn.pri{background:var(--brand);color:#fff;border-color:var(--brand);box-shadow:0 4px 12px rgba(184,76,70,.25)}
+.pe-btn:active{transform:translateY(1px)}
+.pe-note{font-size:11px;color:var(--muted);line-height:1.5}
+.pe-msg{
+  font-size:12px;font-weight:700;color:var(--brand);background:var(--brand-soft);
+  border:1px solid var(--brand-line);border-radius:9px;padding:7px 11px;line-height:1.45;
+}
+.pdf-busy{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;font-weight:700}
+.pdf-err{flex-shrink:0;text-align:center}
+.pdf-spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand);animation:pdfspin .8s linear infinite}
+@keyframes pdfspin{to{transform:rotate(360deg)}}
+.pdf-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.pdf-reader{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.pdf-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:5px 6px;flex-wrap:wrap;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 8px;flex-shrink:0;
+}
+.pb-group{display:flex;align-items:center;gap:4px}
+.pb-btn{
+  border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;
+  font-size:11.5px;font-weight:800;padding:5px 8px;cursor:pointer;white-space:nowrap;line-height:1.2;
+}
+.pb-btn:hover{background:#F5EFE6}
+.pb-btn:active{transform:translateY(1px)}
+.pb-btn:disabled{opacity:.4;cursor:not-allowed}
+.pb-btn.on{background:var(--dark);color:#fff;border-color:var(--dark)}
+.pb-btn.danger{color:var(--brand);border-color:var(--brand-line);background:#fff}
+.pb-btn.sq{padding:5px 9px;font-size:13px;line-height:1.05}
+.pb-page{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+.pb-page input{
+  width:46px;text-align:center;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);
+  font-size:12px;font-weight:800;padding:4px 2px;font-family:inherit;appearance:textfield;-moz-appearance:textfield;
+}
+.pb-page input::-webkit-outer-spin-button,.pb-page input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pb-total{white-space:nowrap}
+.pb-zoom{display:inline-flex;align-items:center;gap:3px}
+.pb-zoomv{min-width:36px;text-align:center;font-size:11px;font-weight:800;color:var(--muted)}
+.pdf-stage{
+  position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:#E9E2D8;border:1px solid var(--line);
+  border-radius:14px;padding:10px;-webkit-overflow-scrolling:touch;
+}
+.pdf-pages{display:flex;align-items:flex-start;gap:8px;width:max-content;margin:0 auto}
+.pdf-canvas{display:block;background:#fff;border-radius:4px;box-shadow:0 4px 14px rgba(31,26,23,.18);flex-shrink:0}
+.pdf-loading{
+  position:absolute;right:10px;top:10px;background:rgba(31,26,23,.78);color:#fff;font-size:11px;font-weight:700;
+  padding:4px 9px;border-radius:8px;pointer-events:none;z-index:2;
+}
+
 .scrim{position:fixed;inset:0;background:rgba(20,16,14,.45);z-index:70}
 
 /* ── 노트북·와이드 화면 세로 균형 (max-height) ──
@@ -345,10 +416,10 @@ a{color:inherit}
   .part-rail-btn,.main.collapsed .part-rail-btn{display:none !important}
 
   .center{padding:10px 12px 12px;gap:9px;overflow:visible}
-  .mode-bar{gap:6px}
-  .seg{padding:3px;gap:3px}
-  .seg button{padding:6px 8px;font-size:11.5px}
-  .book-badge{font-size:11px;padding:5px 8px}
+  .mode-bar{gap:5px}
+  .seg{padding:3px;gap:2px}
+  .seg button{padding:6px 7px;font-size:11px}
+  .book-badge{font-size:10.5px;padding:5px 7px}
   .player{border-radius:14px}
   .play-btn{width:56px;height:56px;font-size:21px}
   .player-title{font-size:14px}
@@ -365,4 +436,13 @@ a{color:inherit}
   .c-img img{max-height:240px}
   .c-btns button{font-size:11px;padding:7px 3px}
   .ans-badge{max-width:64vw}
+
+  .center.pdf-mode{overflow:visible}
+  .pdf-view,.pdf-reader{flex:none}
+  .pdf-empty{padding:20px 16px 18px;margin:6px auto}
+  .pdf-empty h3{font-size:16px}
+  .pe-btn{padding:10px 13px;font-size:12.5px}
+  .pdf-bar{justify-content:center;padding:6px}
+  .pb-btn{padding:5px 7px;font-size:11px}
+  .pdf-stage{flex:none;height:min(60vh,540px);min-height:340px}
 }

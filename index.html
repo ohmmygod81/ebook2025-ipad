@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest?v=20261222a">
-<link rel="stylesheet" href="app.css?v=20261222b">
+<link rel="stylesheet" href="app.css?v=20261222e">
 </head>
 <body>
 
@@ -50,9 +50,10 @@
 
   <section class="center" id="center" aria-label="영상 영역">
     <div class="mode-bar" id="modeBar">
-      <div class="seg" id="modeSeg" role="tablist" aria-label="강의 종류">
+      <div class="seg" id="modeSeg" role="tablist" aria-label="보기 종류">
         <button type="button" data-mode="theory" id="modeTheory">▶ 이론 강의</button>
         <button type="button" data-mode="cbt" id="modeCbt">▶ 소현쌤 기출풀이</button>
+        <button type="button" data-mode="pdf" id="modePdf">📖 PDF 교재</button>
       </div>
       <div class="book-badge" id="bookBadge">📖 2025 종이교재 p.4–5</div>
     </div>
@@ -84,6 +85,54 @@
       <span class="part-note" id="partNote"></span>
     </div>
 
+    <section class="pdf-view" id="pdfView" hidden aria-label="PDF 교재">
+      <div class="pdf-empty" id="pdfEmpty" hidden>
+        <div class="pe-icon" aria-hidden="true">📖</div>
+        <h3>2025 전기기사 필기 치트키 PDF 등록</h3>
+        <p>이 기기에서 <b>한 번만</b> 고르면 브라우저 안(IndexedDB)에만 저장돼 다음부터 비밀번호 없이 바로 열립니다. 서버로 올라가지 않아요.</p>
+        <div class="pe-btns">
+          <label class="pe-btn pri" id="pdfPickBtn" for="pdfInput">📂 PDF 파일 고르기</label>
+          <a class="pe-btn" id="pdfDriveLink" target="_blank" rel="noopener noreferrer" hidden>📥 Google Drive에서 받기</a>
+        </div>
+        <small class="pe-note">Google Drive에서 받은 PDF 파일을 위 버튼으로 한 번 골라 주세요. 이 기기의 브라우저에만 저장되고 다른 기기·서버로 올라가지 않습니다.</small>
+        <div class="pe-msg" id="pdfEmptyMsg" hidden></div>
+      </div>
+      <div class="pdf-busy" id="pdfBusy" hidden>
+        <span class="pdf-spin" aria-hidden="true"></span>
+        <span id="pdfBusyTxt">저장된 PDF를 여는 중…</span>
+      </div>
+      <div class="pdf-reader" id="pdfReader" hidden>
+        <div class="pdf-bar" id="pdfBar">
+          <div class="pb-group">
+            <button type="button" class="pb-btn" id="pdfPrev" aria-label="이전 쪽">‹ 이전 쪽</button>
+            <span class="pb-page"><input type="number" id="pdfPageIn" min="1" value="4" inputmode="numeric" aria-label="현재 쪽수"><span class="pb-total" id="pdfTotal">/ 207</span></span>
+            <button type="button" class="pb-btn" id="pdfNext" aria-label="다음 쪽">다음 쪽 ›</button>
+          </div>
+          <div class="pb-group">
+            <button type="button" class="pb-btn" id="pdfSpread" aria-pressed="false" title="1쪽 보기 / 2쪽 펼침 전환">2쪽 펼침</button>
+            <span class="pb-zoom">
+              <button type="button" class="pb-btn sq" id="pdfZoomOut" aria-label="축소" title="축소">−</button>
+              <span class="pb-zoomv" id="pdfZoomV">100%</span>
+              <button type="button" class="pb-btn sq" id="pdfZoomIn" aria-label="확대" title="확대">+</button>
+            </span>
+          </div>
+          <div class="pb-group">
+            <label class="pb-btn" for="pdfInput">파일 다시 고르기</label>
+            <button type="button" class="pb-btn danger" id="pdfDelete">저장된 PDF 삭제</button>
+          </div>
+        </div>
+        <div class="pe-msg pdf-err" id="pdfErr" hidden></div>
+        <div class="pdf-stage" id="pdfStage">
+          <div class="pdf-pages" id="pdfPages">
+            <canvas class="pdf-canvas" id="pdfCanvasA" aria-label="PDF 교재 쪽"></canvas>
+            <canvas class="pdf-canvas" id="pdfCanvasB" hidden aria-label="PDF 교재 오른쪽 쪽"></canvas>
+          </div>
+          <div class="pdf-loading" id="pdfLoading" hidden>쪽 그리는 중…</div>
+        </div>
+      </div>
+      <input type="file" id="pdfInput" class="pdf-file-input" accept="application/pdf" aria-label="PDF 파일 고르기">
+    </section>
+
     <div class="quick-strip">
       <div class="qbox"><small>현재 위치</small><b id="qPos">회로이론 PART 01</b></div>
       <div class="qbox"><small>종이교재</small><b id="qPage">p.4 – 5 (2쪽)</b></div>
@@ -104,6 +153,7 @@
 <script src="toc-data.js?v=20261222a"></script>
 <script src="yt-map.js?v=20261222a"></script>
 <script src="data.js?v=20261222a"></script>
-<script src="app.js?v=20261222d"></script>
+<script src="pdf.min.js?v=20261222e"></script>
+<script src="app.js?v=20261222e"></script>
 </body>
 </html>
