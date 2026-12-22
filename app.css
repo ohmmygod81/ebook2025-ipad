@@ -172,6 +172,29 @@ a{color:inherit}
 .pdfspin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--coral);animation:sp .8s linear infinite}
 .pmerr{max-width:620px;margin:12px auto 0;text-align:center;font-size:12.5px;font-weight:700;color:var(--coral2);background:var(--pink2);border:1px solid var(--pink);border-radius:10px;padding:8px 12px}
 
+/* ── 🔒 2025 PDF 바로 열기 카드 (book2025.enc 암호화 내장) ── */
+.enccard{
+  margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;
+  padding:24px 26px 22px;box-shadow:var(--shadow)
+}
+.enccard.compact{max-width:620px;width:100%;margin:0 auto;text-align:left}
+.enccard.busy{border-color:var(--pink)}
+.encwrap{width:100%;max-width:620px}
+.encform{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 0}
+.encpw{
+  flex:1 1 200px;min-width:0;max-width:320px;height:44px;border:1px solid var(--line);border-radius:12px;
+  background:var(--paper);color:var(--ink);padding:0 14px;font:inherit;font-size:16px;font-weight:700;letter-spacing:.08em
+}
+.encpw::placeholder{color:var(--mut);font-weight:500;letter-spacing:0}
+.encpw:focus{outline:none;border-color:var(--coral);box-shadow:0 0 0 3px var(--pink)}
+.encpw:disabled,.encopen:disabled{opacity:.55;cursor:default}
+.encopen{min-height:44px;padding:11px 24px}
+.encmsg{margin:10px 0 0;font-size:13px;font-weight:800;color:var(--ink2);line-height:1.5}
+.encmsg.err{display:inline-block;color:var(--coral2);background:var(--pink2);border:1px solid var(--pink);border-radius:10px;padding:7px 12px}
+.enclinks{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.enclinks .drvlink{font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
+.enclinks .drvlink:active{transform:translateY(1px)}
+
 /* ── 이론 보기(1·2·3쪽 펼침) ── */
 .reader{height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--tocrail)}
 .reader.no-toc{grid-template-columns:minmax(0,1fr)}
@@ -590,6 +613,10 @@ html:fullscreen body,html:-webkit-full-screen body{height:100%}
   .ytbox{max-height:46vh}
   .pdfstage{padding:16px 12px}
   .pdfmissing{padding:18px 16px 16px;border-radius:16px}
+  .enccard{padding:18px 16px 16px;border-radius:16px}
+  .encform{flex-wrap:nowrap}
+  .encpw{flex:1 1 auto;max-width:none}
+  .encopen{padding:11px 18px}
   .pm-title{font-size:20px}
   .sheet-card{padding:16px 14px 40px}
   .set-row{gap:8px}

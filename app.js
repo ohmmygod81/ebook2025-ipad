@@ -176,8 +176,10 @@
   let ytTocOpen = true;
   let toastTimer = null;
 
-  /* ───────────────────────── PDF (2025 원본 · IndexedDB 1회 등록) ───────────────────────── */
-  const BOOK = { doc: null, pages: TOC.total || 207, w: 612, h: 859, loading: true, err: '' };
+  /* ───────────────────────── PDF (2025 원본 · book2025.enc 암호화 내장) ───────────────────────── */
+  const BOOK = { doc: null, pages: TOC.total || 207, w: 612, h: 859, loading: false, err: '', source: '' };
+  /* book2025.enc: AES-256-GCM 암호화 교재 — 비밀번호는 코드에 두지 않고 입력값으로만 복호화 */
+  const ENC = { busy: false, phase: '', err: '' };
   const PDF_DB_NAME = 'ebook2025_ipad_pdf_v1';   // 기존 IndexedDB 이름·스토어 그대로
   const idb = (() => {
     let dbp = null;
@@ -281,6 +283,7 @@
       if (prevDoc && prevDoc !== doc) { try { prevDoc.destroy(); } catch (e) { } }
       wipePages();
       attachBook(doc, w, h);
+      BOOK.source = 'file';
       BOOK.err = saved ? '' : '브라우저 저장 공간이 부족해 이번에만 열려요. 다음에 다시 골라야 할 수 있어요.';
       if (wasView === 'lib' || wasView === 'read') { S.view = 'read'; ytOverride = null; }
       render();
@@ -302,7 +305,7 @@
     drawToken++;
     wipePages();
     if (BOOK.doc) { try { BOOK.doc.destroy(); } catch (e) { } }
-    BOOK.doc = null; BOOK.pages = TOC.total || 207; BOOK.w = 612; BOOK.h = 859; BOOK.err = '';
+    BOOK.doc = null; BOOK.pages = TOC.total || 207; BOOK.w = 612; BOOK.h = 859; BOOK.err = ''; BOOK.source = '';
     toast('저장된 PDF를 삭제했어요');
     render();
   }
@@ -319,6 +322,127 @@
     }
     armedAt = 0;
     pdfDeleteSaved();
+  }
+
+  /* ── book2025.enc 암호화 내장 교재 바로 열기 ──
+     포맷: 'EBOOKENC' + iters(4B BE) + salt(16) + iv(12) + AES-256-GCM(ct+tag)
+     키: PBKDF2-HMAC-SHA256(사용자 입력 비밀번호, salt, iters) → Web Crypto AES-GCM decrypt
+     복호화한 PDF는 이 탭이 열려 있는 동안 메모리(BOOK.doc)에만 유지한다. */
+  const ENC_URL = './book2025.enc';
+  function parseEnc(bytes) {
+    if (!bytes || bytes.length < 41) throw new Error('교재 파일이 손상되었어요');
+    const magic = String.fromCharCode.apply(null, bytes.subarray(0, 8));
+    if (magic !== 'EBOOKENC') throw new Error('교재 파일 형식이 맞지 않아요');
+    const iters = bytes[8] * 16777216 + bytes[9] * 65536 + bytes[10] * 256 + bytes[11];
+    if (!iters || iters > 5000000) throw new Error('교재 파일 형식이 맞지 않아요');
+    return { iters, salt: bytes.subarray(12, 28), iv: bytes.subarray(28, 40), ct: bytes.subarray(40) };
+  }
+  async function deriveEncKey(pw, salt, iters) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: iters, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+    );
+  }
+  async function fetchEncBook(onProgress) {
+    const res = await fetch(ENC_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error('교재 파일을 불러오지 못했어요');
+    const total = Number(res.headers.get('content-length')) || 0;
+    if (!res.body || !res.body.getReader) {
+      const ab = await res.arrayBuffer();
+      if (onProgress) onProgress(1);
+      return new Uint8Array(ab);
+    }
+    const reader = res.body.getReader();
+    const parts = []; let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); loaded += value.length;
+      if (onProgress) onProgress(total ? Math.min(1, loaded / total) : 0);
+    }
+    const out = new Uint8Array(loaded); let off = 0;
+    for (const p of parts) { out.set(p, off); off += p.length; }
+    return out;
+  }
+  function encStatus(text, isErr) {
+    ENC.err = isErr ? (text || '') : '';
+    const m = $('#encMsg');
+    if (m) {
+      m.textContent = text || '';
+      m.hidden = !text;
+      m.classList.toggle('err', !!isErr);
+    }
+    const card = $('#encCard'); if (card) card.classList.toggle('busy', !!ENC.busy);
+    $$('[data-enc-open]').forEach(b => { b.disabled = !!ENC.busy; });
+    const inp = $('#encPw'); if (inp) inp.disabled = !!ENC.busy;
+  }
+  async function encUnlock() {
+    if (ENC.busy) return false;
+    const inp = $('#encPw');
+    const pw = inp ? inp.value : '';
+    if (!pw) {
+      encStatus('비밀번호를 입력해 주세요', true);
+      if (inp) inp.focus();
+      return false;
+    }
+    if (!window.crypto || !crypto.subtle) {
+      encStatus('이 브라우저에서는 암호를 풀 수 없어요. 최신 브라우저로 열어 주세요.', true);
+      return false;
+    }
+    ENC.busy = true; ENC.phase = '교재 불러오는 중…'; ENC.err = '';
+    encStatus('교재 불러오는 중…', false);
+    const t0 = performance.now();
+    try {
+      const enc = await fetchEncBook(pct => {
+        if (ENC.busy && ENC.phase === '교재 불러오는 중…') encStatus(`교재 불러오는 중… ${Math.round(pct * 100)}%`, false);
+      });
+      const pkt = parseEnc(enc);
+      ENC.phase = '암호 푸는 중…';
+      encStatus('암호 푸는 중…', false);
+      await new Promise(r => setTimeout(r, 30));   // 상태 문구가 먼저 그려지게
+      const key = await deriveEncKey(pw, pkt.salt, pkt.iters);
+      let plain;
+      try {
+        plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: pkt.iv }, key, pkt.ct);
+      } catch (e) {
+        ENC.busy = false; ENC.phase = '';
+        encStatus('비밀번호가 맞지 않아요', true);
+        const i2 = $('#encPw'); if (i2) { i2.disabled = false; i2.focus(); i2.select(); }
+        return false;
+      }
+      ENC.phase = 'PDF 여는 중…';
+      encStatus('PDF 여는 중…', false);
+      const bytes = new Uint8Array(plain);
+      const { doc, w, h } = await openPdfFromBuffer(bytes);
+      try { bytes.fill(0); } catch (e) { }               // 우리가 들고 있던 복호문 복사본은 지운다
+      if (BOOK.doc) { try { BOOK.doc.destroy(); } catch (e) { } }
+      wipePages();
+      attachBook(doc, w, h);
+      BOOK.source = 'enc'; BOOK.err = '';
+      ENC.busy = false; ENC.phase = ''; ENC.err = '';
+      if (S.view !== 'read') { ytOverride = null; S.view = 'read'; }
+      sSet('page', S.page);
+      render();
+      console.log(`[ebook] enc unlock ok · ${doc.numPages}쪽 · ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+      return true;
+    } catch (e) {
+      console.warn('enc unlock fail', e);
+      ENC.busy = false; ENC.phase = '';
+      encStatus((e && e.message) ? e.message : '교재를 열지 못했어요. 다시 시도해 주세요.', true);
+      const i2 = $('#encPw'); if (i2) i2.disabled = false;
+      return false;
+    }
+  }
+  function encLockBook() {
+    if (!BOOK.doc && !ENC.busy) return;
+    drawToken++;
+    wipePages();
+    if (BOOK.doc) { try { BOOK.doc.destroy(); } catch (e) { } }
+    BOOK.doc = null; BOOK.pages = TOC.total || 207; BOOK.w = 612; BOOK.h = 859; BOOK.err = ''; BOOK.source = '';
+    ENC.busy = false; ENC.phase = ''; ENC.err = '';
+    toast('PDF를 다시 잠갔어요 · 열려면 비밀번호가 필요해요');
+    render();
   }
 
   /* ── 페이지 그리기 (1·2·3쪽 펼침) ── */
@@ -858,21 +982,25 @@
     if (/^https?:\/\//i.test(url)) { a.href = url; a.hidden = false; }
     else { a.removeAttribute('href'); a.hidden = true; }
   }
-  function pdfMissingCard(compact) {
-    return `<div class="pdfmissing${compact ? ' compact' : ''}">
+  /* ── 🔒 2025 PDF 바로 열기 카드 (서재 홈 · 이론 잠금 화면 공용) ── */
+  function encCardHtml(compact) {
+    const busy = ENC.busy;
+    const msg = busy ? ENC.phase : ENC.err;
+    const isErr = !busy && !!ENC.err;
+    return `<div class="enccard${compact ? ' compact' : ''}${busy ? ' busy' : ''}" id="encCard">
       <div class="pm-kick">치트키 25년 개정판 PDF</div>
-      <h3 class="pm-title">2025 PDF 교재 등록</h3>
-      <p class="pm-body">가지고 계신 <b>2025년 개정판 전기기사 필기 치트키 PDF(207쪽)</b>를 이 기기에서 <b>한 번만</b> 고르면 됩니다.
-        파일은 이 브라우저(IndexedDB)에만 저장되고 서버로 올라가지 않으며, 다음 접속부터는 바로 1·2·3쪽 보기로 열립니다.</p>
-      <ul class="pm-list">
-        <li>서버 업로드 없음 — PDF는 <b>이 기기 안에만</b> 남습니다.</li>
-        <li>등록은 한 번이면 되고, 설정에서 다른 파일로 다시 고르거나 삭제할 수 있어요.</li>
-        <li>브라우저 데이터를 지우면 다시 등록해야 합니다.</li>
-      </ul>
-      <div class="pm-drv">
+      <h3 class="pm-title">🔒 2025 PDF 바로 열기</h3>
+      <p class="pm-body">2025년 개정판 전기기사 필기 치트키 PDF(207쪽)가 <b>암호화된 교재 파일</b>로 앱 안에 들어 있어요.
+        비밀번호를 넣고 <b>열기</b>를 누르면 다운로드나 파일 선택 없이 <b>바로</b> 열립니다.
+        한 번 열면 이 탭이 열려 있는 동안은 다시 묻지 않아요.</p>
+      <form class="encform" id="encForm" autocomplete="off" novalidate>
+        <input type="password" id="encPw" class="encpw" placeholder="비밀번호" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="교재 비밀번호"${busy ? ' disabled' : ''}>
+        <button type="submit" class="btn primary encopen" data-enc-open${busy ? ' disabled' : ''}>열기</button>
+      </form>
+      <div class="encmsg${isErr ? ' err' : ''}" id="encMsg" role="status" aria-live="polite"${msg ? '' : ' hidden'}>${esc(msg)}</div>
+      <div class="enclinks">
         ${driveLinkHtml('📥 교재 PDF (Drive)')}
-        <p class="drvnote">Google Drive에서 PDF를 내려받은 뒤 <b>PDF 파일 고르기</b>로 파일을 선택해 등록하세요.</p>
-        <button type="button" class="btn primary" data-pdf-pick>📂 PDF 파일 고르기</button>
+        <button type="button" class="drvlink" data-pdf-pick>📂 내 기기 PDF 파일로 열기</button>
       </div>
     </div>`;
   }
@@ -911,7 +1039,7 @@
         <span class="pm">${n}문제${c.o ? ` · ○${c.o}` : ''}${c.t ? ` · △${c.t}` : ''}${c.x ? ` · ✕${c.x}` : ''}</span>
       </button>`;
     }).join('');
-    const resumeLabel = BOOK.doc ? '📖 PDF 교재 이어보기' : (BOOK.loading ? '📖 PDF 교재 여는 중…' : '📖 PDF 교재 등록');
+    const resumeLabel = BOOK.doc ? '📖 PDF 교재 이어보기' : '🔒 2025 PDF 바로 열기';
     const resumeDis = BOOK.loading ? ' disabled' : '';
     return `<div class="lib">
       <div class="lib-hero">
@@ -931,7 +1059,7 @@
           <button type="button" class="btn ghost" id="tocBtn2">목차</button>
         </div>
       </div>
-      ${BOOK.doc ? '' : (BOOK.loading ? '' : pdfMissingCard())}
+      ${BOOK.doc ? '' : encCardHtml(false)}
       ${BOOK.err ? `<div class="pmerr">${esc(BOOK.err)}</div>` : ''}
       <div class="sec-h"><b>과목 · 종이교재 쪽수</b><span class="rule"></span><span class="subj-pct">회로이론 회독 ${st.marked} / ${st.total}</span></div>
       <div class="lib-grid">${subs}</div>
@@ -942,10 +1070,7 @@
 
   function viewRead() {
     if (!BOOK.doc) {
-      if (BOOK.loading) {
-        return `<div class="pdfstage"><div class="pdfbusy"><span class="pdfspin" aria-hidden="true"></span><span>저장된 PDF를 여는 중…</span></div></div>`;
-      }
-      return `<div class="pdfstage"><div style="width:100%">${pdfMissingCard(true)}${BOOK.err ? `<div class="pmerr" style="max-width:620px">${esc(BOOK.err)}</div>` : ''}</div></div>`;
+      return `<div class="pdfstage"><div class="encwrap">${encCardHtml(true)}${BOOK.err ? `<div class="pmerr" style="max-width:620px">${esc(BOOK.err)}</div>` : ''}</div></div>`;
     }
     const pages = visiblePages();
     const showToc = S.tocPanelOpen && !ytOn && tocPanelFits();
@@ -1081,7 +1206,9 @@
   }
   function viewSet() {
     const t = S.theme === 'dark' ? 'dark' : 'paper';
-    const pdfStatus = BOOK.doc ? `${BOOK.pages}쪽 · 이 기기에 저장됨` : (BOOK.loading ? '여는 중…' : '등록 안 됨');
+    const pdfStatus = BOOK.doc
+      ? `${BOOK.pages}쪽 · ${BOOK.source === 'enc' ? '이 탭에서 열림 (메모리)' : '이 기기에 저장됨'}`
+      : '🔒 잠김 · 비밀번호 필요';
     return `<div class="sheet-card">
       <div class="quiz-hd"><span class="kh">설정</span><h2>읽기 설정</h2></div>
       <div class="set-row"><b>화면</b>
@@ -1098,16 +1225,19 @@
       <div class="set-row"><b>이론 PDF</b><span class="subj-pct" id="setPdf">${pdfStatus}</span></div>
       <div class="btnrow">
         <button type="button" class="btn" id="backBtn">← 돌아가기</button>
+        ${BOOK.doc ? '<button type="button" class="btn" id="encLockBtn">🔒 PDF 다시 잠그기</button>' : ''}
         <button type="button" class="btn primary" data-pdf-pick>${BOOK.doc ? 'PDF 다시 고르기' : 'PDF 파일 등록'}</button>
-        ${BOOK.doc ? '<button type="button" class="btn danger" id="pdfDeleteBtn">저장된 PDF 삭제</button>' : ''}
+        ${BOOK.doc && BOOK.source !== 'enc' ? '<button type="button" class="btn danger" id="pdfDeleteBtn">저장된 PDF 삭제</button>' : ''}
       </div>
       <div class="set-drv">
         ${driveLinkHtml('📥 교재 PDF (Drive)')}
-        <p class="drvnote">Google Drive에서 PDF를 내려받은 뒤 위 <b>${BOOK.doc ? 'PDF 다시 고르기' : 'PDF 파일 등록'}</b>으로 그 파일을 선택해 주세요.</p>
+        <p class="drvnote">보통은 서재의 <b>🔒 2025 PDF 바로 열기</b> 카드에 비밀번호를 넣으면 됩니다.
+          Google Drive에서 PDF를 내려받은 뒤 위 <b>${BOOK.doc ? 'PDF 다시 고르기' : 'PDF 파일 등록'}</b>으로 파일을 직접 선택해 열 수도 있어요.</p>
       </div>
       <p class="lib-sub" style="font-size:12.5px;margin-top:16px;line-height:1.7">
-        회독 기록과 PDF는 <b>이 기기 브라우저에만 저장</b>됩니다(서버 동기화 없음).<br>
-        공개 저장소에는 PDF를 올리지 않으므로, 다른 기기에서 열려면 그 기기에서 한 번만 다시 골라 주세요.</p>
+        회독 기록은 <b>이 기기 브라우저에만 저장</b>됩니다(서버 동기화 없음).
+        교재는 <b>암호화된 파일(book2025.enc)</b>로 앱에 들어 있고, 비밀번호를 넣어 연 PDF는 <b>이 탭 메모리</b>에만 유지됩니다.
+        다른 기기에서 열려면 그 기기에서도 비밀번호를 넣어 주세요.</p>
     </div>`;
   }
 
@@ -1136,26 +1266,36 @@
     const rt = $('#readTools'); if (rt) rt.hidden = !(S.view === 'read' && !!BOOK.doc);
 
     if (S.view === 'read') {
-      const info = PART_OF_PAGE[S.page] || visiblePages().map(n => PART_OF_PAGE[n]).find(Boolean) || null;
-      const s = info ? SUBJ[info.subj] : (SUBJ[subjectOfPage(S.page)] || null);
-      bar.textContent = s ? (info ? `${s.name} · PART ${pad2(info.part)}` : s.name) : '전기기사 필기 치트키 2025';
-      if (bp) {
-        bp.hidden = false;
-        const pages = visiblePages().filter(n => n <= BOOK.pages);
-        bp.textContent = pages.length > 1 ? `p.${pages[0]}–${pages[pages.length - 1]} / ${BOOK.pages}` : `p.${pages[0] || S.page} / ${BOOK.pages}`;
-      }
       const bq = $('#barQuiz');
-      if (bq) {
-        if (info && info.ref.problems.length) {
-          bq.hidden = false;
-          bq.dataset.quiz = `${info.subj}#${info.ref.no}`;
-          bq.innerHTML = `이 PART 기출 <b>${info.ref.problems.length}</b> →`;
-        } else { bq.hidden = true; bq.dataset.quiz = ''; }
+      if (!BOOK.doc) {
+        /* 이론 잠금 화면: 제목만 두고 쪽수·기출 칩은 숨김 */
+        bar.textContent = '전기기사 필기 치트키 2025';
+        if (bp) bp.hidden = true;
+        if (bq) { bq.hidden = true; bq.dataset.quiz = ''; }
+        paintSpreadSeg();
+        updateZoomUI();
+        updateSideNav();
+      } else {
+        const info = PART_OF_PAGE[S.page] || visiblePages().map(n => PART_OF_PAGE[n]).find(Boolean) || null;
+        const s = info ? SUBJ[info.subj] : (SUBJ[subjectOfPage(S.page)] || null);
+        bar.textContent = s ? (info ? `${s.name} · PART ${pad2(info.part)}` : s.name) : '전기기사 필기 치트키 2025';
+        if (bp) {
+          bp.hidden = false;
+          const pages = visiblePages().filter(n => n <= BOOK.pages);
+          bp.textContent = pages.length > 1 ? `p.${pages[0]}–${pages[pages.length - 1]} / ${BOOK.pages}` : `p.${pages[0] || S.page} / ${BOOK.pages}`;
+        }
+        if (bq) {
+          if (info && info.ref.problems.length) {
+            bq.hidden = false;
+            bq.dataset.quiz = `${info.subj}#${info.ref.no}`;
+            bq.innerHTML = `이 PART 기출 <b>${info.ref.problems.length}</b> →`;
+          } else { bq.hidden = true; bq.dataset.quiz = ''; }
+        }
+        paintSpreadSeg();
+        updateZoomUI();
+        updateSideNav();
+        paintSpread();
       }
-      paintSpreadSeg();
-      updateZoomUI();
-      updateSideNav();
-      if (BOOK.doc) paintSpread();
     } else if (S.view === 'quiz') {
       const p = S.part ? PARTS[S.part] : null;
       const sk = p ? p.sid : '';
@@ -1448,7 +1588,8 @@
     const tp = t.closest('[data-toc-page]'); if (tp) { openPage(parseInt(tp.dataset.tocPage, 10)); if (ytOn) ytSync(true); return; }
     if (t.closest('[data-rtoc-close]')) { onRtocClose(); return; }
     if (t.closest('[data-pdf-pick]')) { e.preventDefault(); pickPdf(); return; }
-    if (t.closest('#resumeBtn')) { if (BOOK.doc) openPage(S.page || 1); else pickPdf(); return; }
+    if (t.closest('#resumeBtn')) { openPage(S.page || 1); return; }
+    if (t.closest('#encLockBtn')) { encLockBook(); return; }
     if (t.closest('#quiz99Btn')) { openQuiz('circuit', 1); return; }
     if (t.closest('#tocBtn2')) { openDrawer(); return; }
     if (t.closest('#backBtn')) { goHome(); return; }
@@ -1517,6 +1658,16 @@
     $('#ytForm').addEventListener('submit', e => { e.preventDefault(); ytPlayManual($('#ytUrl').value); });
     $('#drClose').addEventListener('click', closeDrawer);
     $('#pdfInput').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) handleFile(f); else e.target.value = ''; });
+    document.addEventListener('submit', e => {
+      const fm = e.target && e.target.closest ? e.target.closest('#encForm') : null;
+      if (fm) { e.preventDefault(); encUnlock(); }
+    });
+    document.addEventListener('input', e => {
+      if (e.target && e.target.id === 'encPw' && ENC.err) {
+        ENC.err = '';
+        const m = $('#encMsg'); if (m) { m.hidden = true; m.textContent = ''; m.classList.remove('err'); }
+      }
+    });
     document.addEventListener('click', onDocClick);
     document.addEventListener('keydown', onKeyDown);
 
@@ -1580,13 +1731,10 @@
 
     syncSpread(false);
     render();
-
-    /* 이 기기에 저장된 2025 PDF 열기 (IndexedDB 'ebook2025_ipad_pdf_v1') */
-    BOOK.loading = true;
-    const had = await loadStoredBook();
+    /* 2025 교재는 암호화 내장(book2025.enc) — 처음에는 잠김 상태로 시작하고,
+       비밀번호를 넣어 연 PDF만 이 탭이 열려 있는 동안 메모리(BOOK.doc)에 유지한다.
+       (로컬 PDF 파일 선택은 카드/설정의 보조 링크로 그대로 유지) */
     BOOK.loading = false;
-    if (had) sSet('page', S.page);
-    render();
   }
 
   /* 검증용 상태 노출 */
@@ -1602,13 +1750,16 @@
         marks: Object.assign({}, marks), views: Object.assign({}, views), revealed: Object.assign({}, revealed),
         filter: S.part ? getFilter(S.part) : 'all', wrongFilter: S.wrongFilter,
         barTitle: ($('#barTitle') || {}).textContent || '', barPg: ($('#barPg') || {}).textContent || '',
-        rendered: sp ? (sp.dataset.rendered || '') : ''
+        rendered: sp ? (sp.dataset.rendered || '') : '',
+        enc: { unlocked: !!BOOK.doc, source: BOOK.source, busy: ENC.busy, phase: ENC.phase, err: ENC.err,
+               msg: ($('#encMsg') || {}).textContent || '', msgErr: !!($('#encMsg') && $('#encMsg').classList.contains('err')) }
       };
     },
     pdfState() {
       const leaves = $$('#spread .leaf').filter(l => !l.hidden);
       return {
-        loading: BOOK.loading, hasDoc: !!BOOK.doc, pages: BOOK.pages, err: BOOK.err,
+        loading: BOOK.loading, hasDoc: !!BOOK.doc, locked: !BOOK.doc, source: BOOK.source,
+        pages: BOOK.pages, err: BOOK.err,
         w: BOOK.w, h: BOOK.h,
         canvasA: ($('#spread .leaf[data-slot="0"] canvas') || {}).dataset ? ($('#spread .leaf[data-slot="0"] canvas').dataset.page || '') : '',
         shown: leaves.map(l => { const c = l.querySelector('canvas'); return c ? c.dataset.page || '' : ''; }),
